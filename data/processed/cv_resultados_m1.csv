@@ -1,0 +1,4 @@
+modelo,accuracy,accuracy_std,precision,precision_std,recall,recall_std,f1,f1_std,roc_auc,roc_auc_std,pr_auc,pr_auc_std
+Dummy (siempre pago),0.7788,0.0001,0.0,0.0,0.0,0.0,0.0,0.0,0.5,0.0,0.2212,0.0001
+Regresión logística,0.775,0.0048,0.4927,0.0092,0.5798,0.012,0.5327,0.0099,0.7694,0.0059,0.5423,0.0123
+Random Forest,0.8175,0.0016,0.6635,0.0076,0.3549,0.0069,0.4624,0.0062,0.7727,0.0024,0.5406,0.0082

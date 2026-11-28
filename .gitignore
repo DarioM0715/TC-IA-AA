@@ -15,5 +15,8 @@ __pycache__/
 venv/
 env/
 
+# Modelos entrenados (se regeneran con los notebooks)
+models/*.joblib
+
 # Jupyter
 *.ipynb_checkpoints

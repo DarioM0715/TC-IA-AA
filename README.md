@@ -44,6 +44,23 @@ La salida final no es solo una etiqueta: es una **decisión con explicación**.
 - 35 filas duplicadas. Se documentan y se conservan de momento para no perder información sin criterio experto.
 - División **80/20 estratificada**, `random_state=42`: 24 000 train / 6 000 test, ambos con 22,12 % de impago.
 
+## Hallazgos del Módulo 1 (`notebooks/02_modelado_ml.ipynb`)
+
+- Preprocesador: 14 variables numéricas (mediana + `StandardScaler`) y 9 categóricas (moda + `OneHotEncoder`), **dentro** del `Pipeline` → sin fuga de datos en la validación cruzada.
+- Validación cruzada `StratifiedKFold(5)` sobre train:
+
+| Modelo | Accuracy | Precision | Recall | **F1** | ROC-AUC | **AUC-PR** |
+|---|---:|---:|---:|---:|---:|---:|
+| Regresión logística (`balanced`) | 0.775 | 0.493 | 0.580 | **0.533** | 0.769 | **0.542** |
+| Random Forest (`balanced_subsample`) | 0.817 | 0.663 | 0.355 | 0.462 | 0.773 | 0.541 |
+| Dummy (siempre pago) | 0.779 | 0.000 | 0.000 | 0.000 | 0.500 | 0.221 |
+
+- **Paradoja clave para el informe:** el Random Forest gana en *accuracy* (0.817) pero pierde en F1 (0.462) porque deja escapar muchos impagos. La regresión logística detecta el 58 % de los impagos en CV.
+- Elección por **F1 de validación cruzada** (no por test): **Regresión logística**.
+- En test intacto: F1 = 0.519, recall = 0.553, precision = 0.489, AUC-PR = 0.524 (baseline = 0.221).
+- Artefactos: `models/mejor_modelo_ml.joblib`, `data/processed/cv_resultados_m1.csv`, `data/processed/test_resultados_m1.csv`.
+- El `UndefinedMetricWarning` del modelo Dummy es esperado: nunca predice la clase positiva, así que su precisión se define como 0.
+
 ## Estructura del repositorio
 
 ```text
@@ -82,7 +99,7 @@ Después, abrir los notebooks **en orden numérico**.
 - [x] Elegir dominio, dataset y opciones de los módulos 2 y 3
 - [x] Crear `requirements.txt` y estructura base
 - [x] Descargar dataset y hacer EDA (`01_eda.ipynb`)
-- [ ] Módulo 1: preprocesamiento, dos modelos y validación cruzada (`02_modelado_ml.ipynb`)
+- [x] Módulo 1: preprocesamiento, dos modelos y validación cruzada (`02_modelado_ml.ipynb`)
 - [ ] Módulo 2: sistema difuso (`03_incertidumbre.ipynb`)
 - [ ] Módulo 3: algoritmo genético (`04_optimizacion.ipynb`)
 - [ ] Integración y experimentos comparativos (`05_integracion.ipynb`)
