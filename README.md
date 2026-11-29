@@ -61,6 +61,22 @@ La salida final no es solo una etiqueta: es una **decisión con explicación**.
 - Artefactos: `models/mejor_modelo_ml.joblib`, `data/processed/cv_resultados_m1.csv`, `data/processed/test_resultados_m1.csv`.
 - El `UndefinedMetricWarning` del modelo Dummy es esperado: nunca predice la clase positiva, así que su precisión se define como 0.
 
+## Hallazgos del Módulo 2 (`notebooks/03_incertidumbre.ipynb`)
+
+- Sistema difuso con 2 entradas (`P(impago)` y `PAY_0`), 12 reglas expertas y salida defuzzificada `riesgo` 0–100.
+- Casos ilustrativos reales del test:
+
+| Caso | P(impago) | PAY_0 | Riesgo | Nivel |
+|---|---:|---:|---:|---|
+| Bajo | 0.213 | −2 | 18.0 | Bajo → aprobar |
+| Medio con historial malo | 0.524 | 2 | 80.8 | **Alto** → revisión humana |
+| Alto | 0.940 | 4 | 82.0 | Alto → revisión humana |
+
+- El segundo caso muestra la aportación del conocimiento experto: una probabilidad «media» se eleva a riesgo Alto por el historial de pagos.
+- Muestra de 400 casos del test: **Bajo** 319 casos con 12,9 % de impago; **Medio** 24 con 33,3 %; **Alto** 57 con **66,7 %**. El difuso estratifica el riesgo de forma útil.
+- Artefactos: `models/modulo_difuso.joblib` y `data/processed/salidas_difuso_muestra.csv`.
+- Nota técnica: `scikit-fuzzy 0.5.x` expone las funciones de pertenencia en `variable.terms[etiqueta].mf` y requiere `networkx`.
+
 ## Estructura del repositorio
 
 ```text
@@ -73,8 +89,8 @@ TC-IA-AA/
 │   └── 05_integracion.ipynb      # cadena completa + experimentos + reflexión
 ├── src/
 │   ├── data_loader.py            # descarga/carga y normalización del dataset
-│   ├── pipeline.py               # preprocesamiento y modelos (se añadirá)
-│   ├── fuzzy_module.py           # razonamiento difuso (se añadirá)
+│   ├── pipeline.py               # preprocesamiento y modelos
+│   ├── fuzzy_module.py           # razonamiento difuso
 │   └── ga_module.py              # optimización (se añadirá)
 ├── data/raw/                     # CSV generado, ignorado por Git
 ├── informe/                      # LaTeX del artículo científico
@@ -84,14 +100,20 @@ TC-IA-AA/
 
 ## Puesta en marcha
 
+El proyecto usa el entorno virtual `.venv` (contiene todas las dependencias, incluido `networkx`, requerido por `scikit-fuzzy 0.5.x`).
+
 ```powershell
 cd "C:\Users\Admin\Desktop\Proyectos\Trabajo Curso IA\TC-IA-AA"
-python -m pip install -r requirements.txt --disable-pip-version-check
-python -c "import numpy, pandas, sklearn, skfuzzy, deap, ucimlrepo, jupyter; print('Entorno listo')"
-python src/data_loader.py
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt --disable-pip-version-check
+.\.venv\Scripts\python.exe -c "import numpy, pandas, sklearn, skfuzzy, networkx, deap, ucimlrepo, notebook; print('Entorno listo')"
+.\.venv\Scripts\python.exe src/data_loader.py
+
+# Registrar el venv como kernel de Jupyter (una sola vez)
+.\.venv\Scripts\python.exe -m ipykernel install --user --name tc-ia-aa --display-name "Python (TC-IA-AA venv)"
+jupyter notebook
 ```
 
-Después, abrir los notebooks **en orden numérico**.
+En Jupyter, seleccionar el kernel **Python (TC-IA-AA venv)**. Los notebooks ya guardan ese kernel en sus metadatos. Abrirlos **en orden numérico**.
 
 ## Hoja de ruta
 
@@ -100,7 +122,7 @@ Después, abrir los notebooks **en orden numérico**.
 - [x] Crear `requirements.txt` y estructura base
 - [x] Descargar dataset y hacer EDA (`01_eda.ipynb`)
 - [x] Módulo 1: preprocesamiento, dos modelos y validación cruzada (`02_modelado_ml.ipynb`)
-- [ ] Módulo 2: sistema difuso (`03_incertidumbre.ipynb`)
+- [x] Módulo 2: sistema difuso (`03_incertidumbre.ipynb`)
 - [ ] Módulo 3: algoritmo genético (`04_optimizacion.ipynb`)
 - [ ] Integración y experimentos comparativos (`05_integracion.ipynb`)
 - [ ] Informe en LaTeX, README final y diapositivas
