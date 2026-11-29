@@ -93,9 +93,10 @@ La salida final no es solo una etiqueta: es una **decisión con explicación**.
 
 - Cadena completa ejecutada sobre los 6 000 casos de test: 4 631 **Bajo** (13,82 % de impago), 432 **Medio** (28,24 %) y 937 **Alto** (60,30 %).
 - Tabla comparativa final (`data/processed/resumen_final.csv`): Dummy accuracy 0.779 / F1 0.000; Random Forest 0.815 / 0.455; Regresión logística 0.774 / 0.519; GA 0.776 / 0.518.
-- La respuesta a la pregunta de reflexión del PDF está redactada en la sección 3 del notebook y debe pasar a **Conclusiones** del informe.
+- La respuesta a la pregunta de reflexión del PDF está redactada en la sección 3 del notebook e incluida en **Conclusiones** del informe.
 - Tablas para el informe: `resumen_final.csv`, `riesgo_final_por_nivel.csv`, `cadena_decision_ejemplos.csv` en `data/processed/`.
-- Pendiente: informe LaTeX (8–12 páginas), diapositivas (15 + 5 min) y `git push` del repositorio público.
+- Entregables LaTeX listos: `informe/main.tex` (artículo, 8–12 páginas) e `informe/presentacion.tex` (Beamer, 15 min + 5 min de preguntas).
+- Pendiente únicamente: compilar los PDFs (requiere LaTeX) y hacer `git push` del repositorio público.
 
 ## Estructura del repositorio
 
@@ -135,6 +136,34 @@ jupyter notebook
 
 En Jupyter, seleccionar el kernel **Python (TC-IA-AA venv)**. Los notebooks ya guardan ese kernel en sus metadatos. Abrirlos **en orden numérico**.
 
+## Compilación de los PDFs
+
+El entorno actual no tenía compilador LaTeX. Instalar MiKTeX (el usuario ejecuta estos comandos):
+
+```powershell
+winget install --id MiKTeX.MiKTeX -e --accept-source-agreements --accept-package-agreements
+initexmf --set-config-value [MPM]AutoInstall=1
+```
+
+Cerrar y abrir una terminal nueva, y desde la carpeta del proyecto:
+
+```powershell
+cd informe
+.\compilar.bat
+```
+
+> En PowerShell debes escribir `.\compilar.bat` (con el punto y la barra). Si escribes solo `compilar.bat`, PowerShell no lo encuentra aunque estés en esa carpeta.
+
+El script regenera las figuras y compila `main.pdf` (informe) y `presentacion.pdf` (diapositivas). Salida verificada: **10 páginas** en el informe y **16 *frames*** en la presentación. Si se prefiere compilar a mano:
+
+```powershell
+cd informe
+pdflatex -interaction=nonstopmode main.tex
+pdflatex -interaction=nonstopmode main.tex
+pdflatex -interaction=nonstopmode presentacion.tex
+pdflatex -interaction=nonstopmode presentacion.tex
+```
+
 ## Hoja de ruta
 
 - [x] Leer `orientaciones_TC.pdf` y extraer requisitos
@@ -145,7 +174,8 @@ En Jupyter, seleccionar el kernel **Python (TC-IA-AA venv)**. Los notebooks ya g
 - [x] Módulo 2: sistema difuso (`03_incertidumbre.ipynb`)
 - [x] Módulo 3: algoritmo genético (`04_optimizacion.ipynb`)
 - [x] Integración y experimentos comparativos (`05_integracion.ipynb`)
-- [ ] Informe en LaTeX, README final y diapositivas
+- [x] Informe técnico en LaTeX (`informe/main.tex`, artículo de 8–12 páginas)
+- [x] Diapositivas Beamer (`informe/presentacion.tex`, 15 min + 5 min de preguntas)
 - [ ] Hacer público el repositorio y pegar el enlace en la primera página del PDF
 
 ## Cómo se logra la integración (criterio del 15 %)

@@ -1,0 +1,369 @@
+\documentclass[10pt,aspectratio=169]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+
+\graphicspath{{figuras/}}
+\usetheme{Madrid}
+\usecolortheme{seahorse}
+\setbeamersize{text margin left=0.8cm,text margin right=0.8cm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{caption}[numbered]
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{Sistema Inteligente de Soporte a la Decisión}\\para Riesgo de Impago de Tarjeta de Crédito}
+\subtitle{Trabajo de Curso --- Inteligencia Artificial}
+\author{Equipo TC-IA-AA}
+\institute{\href{https://github.com/DarioM0715/TC-IA-AA.git}{github.com/DarioM0715/TC-IA-AA}}
+\date{Noviembre de 2026}
+
+\begin{document}
+
+% ============================================================
+% 1. Portada (0:00 - 0:30)
+% ============================================================
+\begin{frame}[plain]
+  \titlepage
+  \vfill
+  \begin{center}
+    \small \emph{ML + lógica difusa + algoritmo genético, en una sola cadena de decisión.}
+  \end{center}
+\end{frame}
+
+% ============================================================
+% 2. Plan (0:30 - 1:00)
+% ============================================================
+\begin{frame}{Plan de la defensa}{15 minutos + 5 de preguntas}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    Bloque & Tiempo & Mensaje clave \\
+    \midrule
+    Problema y datos & 3 min & El accuracy esconde el impago \\
+    Arquitectura & 1 min & Los módulos se alimentan entre sí \\
+    Módulo 1 (ML) & 3 min & Elegimos por F1, no por exactitud \\
+    Módulo 2 (difuso) & 2 min & Reglas auditables + explicación \\
+    Módulo 3 (GA) & 2 min & 23 $\to$ 14 variables sin perder F1 \\
+    Integración y resultados & 2 min & Riesgo Alto = 60,3\% de impagos \\
+    Reflexión y cierre & 2 min & Decisión crítica $\neq$ una métrica \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \begin{center}
+    \alert{Objetivo: que la decisión sea trazable, no solo ``correcta''.}
+  \end{center}
+\end{frame}
+
+% ============================================================
+% 3. Problema (1:00 - 2:30)
+% ============================================================
+\begin{frame}{El problema: decidir con clases desbalanceadas}
+  \begin{columns}[T]
+    \column{.52\textwidth}
+    \begin{itemize}
+      \item Dataset público UCI: \textbf{30\,000 clientes}, \textbf{23 variables}.
+      \item Etiqueta: impago en el mes siguiente.
+      \item Solo \textbf{22,12\,\%} son impagos.
+      \item Un clasificador que siempre diga ``pago'' tiene:
+        \begin{itemize}
+          \item \textbf{77,88\,\% de accuracy};
+          \item \textbf{0\,\% de recall} para impago.
+        \end{itemize}
+      \item En crédito, el falso negativo es caro: aprobamos a quien no pagará.
+    \end{itemize}
+    \column{.46\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{desbalance.png}
+  \end{columns}
+  \vfill
+  \begin{block}{Pregunta que guía el trabajo}
+    \small ¿Cómo evitamos que una cifra ``bonita'' de exactitud esconda el riesgo?
+  \end{block}
+\end{frame}
+
+% ============================================================
+% 4. Datos y señal (2:30 - 3:15, apoyo)
+% ============================================================
+\begin{frame}{Los datos también dan pistas al experto}
+  \begin{columns}[T]
+    \column{.55\textwidth}
+    \begin{itemize}
+      \item 23\,364 pagos / 6\,636 impagos.
+      \item 35 filas duplicadas; saldos negativos en \code{BILL\_AMT1..6}.
+      \item \code{PAY\_0} resume el estado del último pago:
+        \begin{itemize}
+          \item puntual (0): \textbf{12,8\,\%} de impago;
+          \item 2 meses: \textbf{69,1\,\%};
+          \item 3 meses: \textbf{75,8\,\%}.
+        \end{itemize}
+      \item Split \textbf{80/20} estratificado, semilla \textbf{42}; test intacto hasta el final.
+    \end{itemize}
+    \column{.43\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{pay0_riesgo.png}
+  \end{columns}
+\end{frame}
+
+% ============================================================
+% 5. Arquitectura (3:15 - 4:00)
+% ============================================================
+\begin{frame}{Arquitectura: tres módulos, una cadena}
+  \begin{center}\small
+    \fbox{\parbox{.16\textwidth}{\centering Datos UCI\\30\,000 $\times$ 23}}
+    $\longrightarrow$
+    \fbox{\parbox{.19\textwidth}{\centering M1/M3\\ML + GA}}
+    $\longrightarrow$
+    \fbox{\parbox{.13\textwidth}{\centering $P$(impago)}}
+    $\longrightarrow$
+    \fbox{\parbox{.18\textwidth}{\centering M2\\Difuso}}
+    $\longrightarrow$
+    \fbox{\parbox{.17\textwidth}{\centering Nivel + recomendación}}
+  \end{center}
+  \vfill
+  \begin{columns}[T]
+    \column{.5\textwidth}
+    \begin{block}{Conexión 1}
+      \small El GA cambia las variables de entrada del modelo ML y vuelve a medir F1.
+    \end{block}
+    \column{.5\textwidth}
+    \begin{block}{Conexión 2}
+      \small El difuso consume la probabilidad del ML y \code{PAY\_0}, y emite una regla explicable.
+    \end{block}
+  \end{columns}
+  \vfill
+  \begin{center}
+    \footnotesize Código en \code{src/}; evidencia ejecutada en \code{notebooks/01..05}.
+  \end{center}
+\end{frame}
+
+% ============================================================
+% 6. Módulo 1 (4:00 - 6:00)
+% ============================================================
+\begin{frame}{Módulo 1: núcleo predictivo y selección por F1}
+  \small
+  \begin{itemize}
+    \item \code{Pipeline}: imputación + escalado + \emph{one-hot} dentro de validación cruzada (sin fuga).
+    \item Comparación con \code{StratifiedKFold(5, shuffle=True, random\_state=42)}.
+  \end{itemize}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Modelo & Accuracy & Recall & F1 & AUC-PR \\
+    \midrule
+    Dummy & 0.779 & 0.000 & 0.000 & 0.221 \\
+    Random Forest & \textbf{0.818} & 0.355 & 0.462 & 0.541 \\
+    Regresión logística & 0.775 & \textbf{0.580} & \textbf{0.533} & \textbf{0.542} \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \begin{block}{Decisión}
+    \small Elegimos \alert{regresión logística}: gana en F1 y detecta 58\,\% de impagos, aunque tenga menos accuracy que el Random Forest.
+  \end{block}
+\end{frame}
+
+% ============================================================
+% 7. Paradoja (6:00 - 6:45, refuerzo visual)
+% ============================================================
+\begin{frame}{La paradoja del accuracy}
+  \centering
+  \includegraphics[width=.88\textwidth]{metricas_modelos.png}
+  \vfill
+  \small
+  El Dummy ``acierta'' el 77,9\,\% y detecta \alert{ningún impago}. En test, la regresión logística tiene menos accuracy (0.774) pero \textbf{F1 0.519} y \textbf{recall 0.553}.
+\end{frame}
+
+% ============================================================
+% 8. Módulo 2 (6:45 - 8:30)
+% ============================================================
+\begin{frame}{Módulo 2: incertidumbre con reglas auditables}
+  \small
+  Entradas: $P$(impago) $\in [0,1]$ y retraso \code{PAY\_0} $\in [0,9]$.
+  Salida: riesgo $[0,100]$ por centro de gravedad (12 reglas).
+  \vspace{.4em}
+
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Prob. $\backslash$ Retraso & Sin & Leve & Moderado & Severo \\
+    \midrule
+    Baja & Bajo & Bajo & Medio & Medio \\
+    Media & Bajo & Medio & Alto & Alto \\
+    Alta & Medio & Alto & Alto & Alto \\
+    \bottomrule
+  \end{tabular}
+
+  \vfill
+  \begin{columns}[T]
+    \column{.52\textwidth}
+    \begin{block}{Caso real del test}
+      \small $P=0.524$, \code{PAY\_0}=2 $\Rightarrow$ riesgo \alert{80,8/100} (Alto), aunque la probabilidad sea ``media''.
+    \end{block}
+    \column{.46\textwidth}
+    \begin{block}{Recomendación}
+      \small Bajo $\to$ aprobar; Medio $\to$ revisar; Alto $\to$ derivar a humano, no rechazo automático.
+    \end{block}
+  \end{columns}
+\end{frame}
+
+% ============================================================
+% 9. Módulo 3 (8:30 - 10:00)
+% ============================================================
+\begin{frame}{Módulo 3: algoritmo genético para seleccionar variables}
+  \begin{columns}[T]
+    \column{.56\textwidth}
+    \begin{itemize}
+      \item Máscara binaria de \textbf{23 bits}.
+      \item \emph{Fitness}: F1 en CV estratificada de 3 pliegues.
+      \item Población 20, 8 generaciones, torneo + cruce + mutación (0.1), semilla 42.
+      \item Selecciona \textbf{14 variables}; descarta 9.
+      \item CV5: F1 \textbf{0.5344} vs 0.5327. Test: \textbf{0.5185} vs 0.5190.
+      \item Beneficio real: \alert{simplificación}, no salto de precisión.
+    \end{itemize}
+    \column{.42\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{convergencia_ga.png}
+  \end{columns}
+\end{frame}
+
+% ============================================================
+% 10. Integración (10:00 - 11:30)
+% ============================================================
+\begin{frame}{Resultados finales en el conjunto de prueba}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Modelo & Vars. & Accuracy & Recall & F1 & AUC-PR \\
+    \midrule
+    Dummy & 23 & 0.779 & 0.000 & 0.000 & 0.221 \\
+    Random Forest & 23 & 0.815 & 0.349 & 0.455 & 0.536 \\
+    Regresión logística & 23 & 0.774 & 0.553 & 0.519 & 0.524 \\
+    GA optimizado & \textbf{14} & 0.776 & 0.545 & \textbf{0.518} & 0.521 \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \begin{block}{Lectura correcta}
+    \small Con 14 variables se mantiene el F1 del mejor modelo (0.518 vs 0.519) y se gana simplicidad explicativa.
+  \end{block}
+\end{frame}
+
+% ============================================================
+% 11. Riesgo difuso final (11:30 - 12:30)
+% ============================================================
+\begin{frame}{La cadena separa bien el riesgo real}
+  \begin{columns}[T]
+    \column{.52\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{riesgo_difuso.png}
+    \column{.46\textwidth}
+    \footnotesize
+    \begin{tabular}{@{}lrr@{}}
+      \toprule
+      Nivel & Casos & Impago real \\
+      \midrule
+      Bajo & 4\,631 & 13,82\,\% \\
+      Medio & 432 & 28,24\,\% \\
+      Alto & 937 & \alert{60,30\,\%} \\
+      \bottomrule
+    \end{tabular}
+    \vfill
+    \small El nivel Alto multiplica por \textbf{4,4} la tasa del Bajo. Cada caso queda con probabilidad, regla y recomendación.
+  \end{columns}
+\end{frame}
+
+% ============================================================
+% 12. Reflexión (12:30 - 13:45)
+% ============================================================
+\begin{frame}{ Respuesta a la pregunta de reflexión}
+  \begin{columns}[T]
+    \column{.5\textwidth}
+    \begin{block}{¿Por qué no basta el accuracy?}
+      \small
+      \begin{itemize}
+        \item Trata igual falsos positivos y falsos negativos.
+        \item Con 77,88\,\% de pagos, el clasificador trivial ``acierta'' sin detectar impagos.
+        \item RF tiene más accuracy (0.818) pero peor F1 (0.462 vs 0.533).
+      \end{itemize}
+    \end{block}
+    \column{.5\textwidth}
+    \begin{block}{¿Qué aporta el módulo de conocimiento?}
+      \small
+      \begin{enumerate}
+        \item Categorías lingüísticas con reglas auditables.
+        \item Conocimiento experto: eleva riesgo si \code{PAY\_0} es severo.
+        \item Recomendación a revisión humana, no rechazo automático.
+      \end{enumerate}
+    \end{block}
+  \end{columns}
+  \vfill
+  \begin{center}
+    \small F1/recall/AUC-PR miden mejor; \alert{la integración explica y hace segura la decisión}.
+  \end{center}
+\end{frame}
+
+% ============================================================
+% 13. Cierre (13:45 - 15:00)
+% ============================================================
+\begin{frame}{Conclusiones}
+  \begin{enumerate}
+    \item Se integraron los \textbf{tres módulos de la asignatura} en una cadena única y ejecutable.
+    \item El sistema mantiene \textbf{F1 0.518 con 14/23 variables} y separa el 60,3\,\% de impagos en riesgo Alto.
+    \item La lección crítica: en decisión financiera, \alert{exactitud sin recall es un riesgo oculto}.
+  \end{enumerate}
+  \vfill
+  \begin{block}{Entregables}
+    \small
+    \begin{itemize}
+      \item Informe: \code{informe/main.tex} (artículo, 8--12 páginas).
+      \item Diapositivas: \code{informe/presentacion.tex}.
+      \item Repositorio: \href{https://github.com/DarioM0715/TC-IA-AA.git}{github.com/DarioM0715/TC-IA-AA}.
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+\begin{frame}[plain]{}
+  \begin{center}
+    \Large \textbf{¿Preguntas?}\\[1em]
+    \small 5 minutos de discusión\\
+    \small \href{https://github.com/DarioM0715/TC-IA-AA.git}{github.com/DarioM0715/TC-IA-AA}
+  \end{center}
+\end{frame}
+
+% ============================================================
+% Diapositivas de respaldo (no se muestran en la charla de 15 min)
+% ============================================================
+\begin{frame}{Respaldo: limitaciones y ética}
+  \begin{itemize}
+    \item Datos de Taiwán (2005): validar antes de trasladar a otra población.
+    \item \code{PAY\_0} entra al ML y al difuso: la segunda vez aporta \emph{explicabilidad}, no nueva señal.
+    \item Funciones de pertenencia propuestas didácticamente: requieren validación con analistas.
+    \item Sin calibración probabilística (Platt / isotónica).
+    \item El sistema \textbf{no rechaza créditos automáticamente}: recomienda y deriva a una persona.
+    \item Uso de IA generativa declarado en el Apéndice B del informe; responsabilidad técnica del equipo.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Respaldo: reproducibilidad}
+  \small
+  \begin{verbatim}
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m ipykernel install --user --name tc-ia-aa
+jupyter notebook
+\end{verbatim}
+  \begin{itemize}
+    \item Ejecutar notebooks en orden: 01 EDA $\to$ 02 ML $\to$ 03 Difuso $\to$ 04 GA $\to$ 05 Integración.
+    \item Figuras: \code{informe/generar\_figuras.py}.
+    \item PDFs: \code{pdflatex main.tex} y \code{pdflatex presentacion.tex}.
+  \end{itemize}
+\end{frame}
+
+\end{document}

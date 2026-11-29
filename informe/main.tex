@@ -1,0 +1,309 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{url}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue,
+  pdftitle={Sistema Inteligente de Soporte a la Decisión de Riesgo de Impago},
+  pdfauthor={Equipo TC-IA-AA}
+}
+
+\title{\textbf{Sistema Inteligente de Soporte a la Toma de Decisiones\\
+para Riesgo de Impago de Tarjeta de Crédito}}
+
+\author{Equipo TC-IA-AA\\[0.2em]
+\small Departamento de Inteligencia Computacional\\
+Universidad de las Ciencias Informáticas\\
+\href{https://github.com/DarioM0715/TC-IA-AA.git}{github.com/DarioM0715/TC-IA-AA}}
+
+\date{Noviembre de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este trabajo presenta un sistema inteligente de soporte a la decisión que integra tres paradigmas de inteligencia artificial vistos en el curso: aprendizaje automático, representación del conocimiento con incertidumbre y búsqueda/optimización. El problema elegido es la predicción de impago de tarjeta de crédito, usando el dataset público \emph{Default of Credit Card Clients} de UCI (30\,000 registros, 23 variables). El Módulo 1 construye un pipeline de preprocesamiento y compara un clasificador trivial, regresión logística y Random Forest mediante validación cruzada estratificada, con F1 y AUC-PR como métricas principales. El Módulo 2 traduce la probabilidad estimada y el historial de pago en un nivel de riesgo difuso con reglas auditables. El Módulo 3 aplica un algoritmo genético para seleccionar características maximizando F1. La cadena completa alcanza un F1 de 0.518 en test con 14 variables, y la categoría de riesgo Alto concentra el 60,3\,\% de impagos reales frente al 13,8\,\% de la categoría Bajo. Se concluye que la integración aporta trazabilidad y criterio experto donde el accuracy por sí solo resulta engañoso.
+\end{abstract}
+
+\textbf{Palabras clave:} aprendizaje automático, lógica difusa, algoritmo genético, riesgo de crédito, explicabilidad, desbalance de clases.
+
+\tableofcontents
+\newpage
+
+\section{Introducción}
+
+Las orientaciones del Trabajo de Curso exigen desarrollar un sistema que integre de forma armónica las tres áreas de la asignatura: minería de datos y aprendizaje automático, conocimiento e incertidumbre, y búsqueda y optimización \cite{orientaciones2026}. El sistema debe aplicarse a un problema de dominio real y no puede consistir en tres tareas aisladas: la cohesión entre módulos se evalúa explícitamente.
+
+Se seleccionó el dominio financiero, concretamente la predicción del impago del pago de tarjeta de crédito en el siguiente mes. Esta elección es pertinente porque la clase positiva es minoritaria, el coste de un falso negativo es alto (se aprueba crédito a un cliente que no pagará) y porque la pregunta de reflexión del propio documento pide analizar decisiones críticas médicas o financieras.
+
+El objetivo general es construir una cadena de decisión trazable:
+
+\begin{verbatim}
+Datos -> [M1/M3: modelo ML optimizado] -> P(impago)
+      -> [M2: sistema difuso] -> riesgo + recomendacion
+\end{verbatim}
+
+Los aportes concretos son: (i) un pipeline reproducible con preprocesamiento libre de fuga de datos; (ii) un componente difuso de 12 reglas que convierte probabilidades en niveles de riesgo interpretables; (iii) un algoritmo genético que reduce de 23 a 14 variables sin degradar el rendimiento; y (iv) una respuesta empírica a la insuficiencia del accuracy en decisiones críticas.
+
+El resto del artículo se organiza así: la Sección~\ref{sec:marco} resume el marco teórico; la Sección~\ref{sec:datos} describe los datos y el análisis exploratorio; la Sección~\ref{sec:arquitectura} presenta la arquitectura; las Secciones~\ref{sec:m1}--\ref{sec:m3} detallan los módulos; la Sección~\ref{sec:integracion} muestra la integración; la Sección~\ref{sec:critico} hace el análisis crítico; y la Sección~\ref{sec:conclusiones} da las conclusiones y responde la pregunta de reflexión.
+
+\section{Marco teórico y estado del arte breve}
+\label{sec:marco}
+
+\paragraph{Aprendizaje automático.} La regresión logística modela la probabilidad de la clase positiva mediante una función logística sobre una combinación lineal de variables \cite{geron2019}. El Random Forest promedia árboles de decisión entrenados con muestreo bootstrap y selección aleatoria de variables \cite{geron2019}. En problemas desbalanceados, el ponderado de clases (\texttt{class\_weight}) y métricas como F1, recall y AUC-PR son más informativas que el accuracy \cite{sklearn}.
+
+\paragraph{Conocimiento e incertidumbre.} La lógica difusa permite manejar conceptos imprecisos mediante funciones de pertenencia con valores en $[0,1]$ y reglas del tipo ``SI \ldots ENTONCES \ldots'' \cite{russell2020}. \texttt{scikit-fuzzy} implementa sistemas de inferencia difusa con defuzzificación por centro de gravedad \cite{skfuzzy}. Frente a un umbral binario, un sistema difuso ofrece grados de riesgo y una explicación basada en reglas.
+
+\paragraph{Búsqueda y optimización.} Un algoritmo genético es una búsqueda inspirada en la evolución natural: mantiene una población de candidatos, aplica selección, cruce y mutación, y guía la búsqueda con una función de aptitud \cite{russell2020}. La selección de características puede formularse como una máscara binaria sobre las variables, con \texttt{fitness} igual al F1 en validación cruzada \cite{deap}.
+
+Trabajos previos sobre este dataset comparan seis métodos de minería de datos y destacan que la probabilidad estimada de impago es más útil que la clasificación binaria \cite{yeh2009}. Este proyecto retoma esa idea y añade una capa difusa y una capa de optimización.
+
+\section{Datos y análisis exploratorio}
+\label{sec:datos}
+
+Se empleó el dataset \emph{Default of Credit Card Clients} del repositorio UCI (ID 350), con licencia CC BY 4.0 \cite{yeh2009dataset}. Contiene 30\,000 clientes taiwaneses de 2005, 23 variables predictoras y la etiqueta binaria \texttt{default} (1 = impago en el siguiente mes). El cargador \texttt{src/data\_loader.py} descarga el dataset, renombra las columnas de \texttt{X1..X23} a nombres legibles (\texttt{LIMIT\_BAL}, \texttt{PAY\_0}, \texttt{BILL\_AMT1}, etc.) y guarda un CSV local ignorado por Git.
+
+El análisis exploratorio mostró:
+
+\begin{itemize}
+  \item 30\,000 filas, 23 variables numéricas, sin valores faltantes.
+  \item 23\,364 pagos (77,88\,\%) y 6\,636 impagos (22,12\,\%).
+  \item 35 filas duplicadas y valores negativos en \texttt{BILL\_AMT1..6} (entre 590 y 688 por columna), interpretables como saldo a favor; no se eliminaron sin justificación de dominio.
+  \item Las variables \texttt{SEX}, \texttt{EDUCATION}, \texttt{MARRIAGE} y \texttt{PAY\_*} son códigos categóricos, no magnitudes continuas.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figuras/desbalance.png}
+  \caption{Distribución de la clase objetivo. El 77,88\,\% de los clientes paga.}
+  \label{fig:desbalance}
+\end{figure}
+
+La Figura~\ref{fig:desbalance} ilustra el desbalance. Un clasificador que siempre predijera ``pago'' tendría 77,88\,\% de accuracy y 0\,\% de recall para impago. Este hecho se usa más adelante como evidencia de la pregunta de reflexión.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figuras/pay0_riesgo.png}
+  \caption{Tasa de impago según el estado del último pago (\texttt{PAY\_0}).}
+  \label{fig:pay0}
+\end{figure}
+
+La Figura~\ref{fig:pay0} muestra que \texttt{PAY\_0} es altamente informativa: con pago puntual (0) la tasa de impago es del 12,8\,\%, con dos meses de retraso sube al 69,1\,\% y con tres alcanza el 75,8\,\% (322 casos). Esta variable será reutilizada explícitamente en el Módulo 2.
+
+Finalmente se fijó una división entrenamiento/prueba del 80/20, estratificada y con semilla 42: 24\,000 filas para entrenamiento y 6\,000 para prueba, ambas con 22,12\,\% de impago. El conjunto de prueba permaneció intacto hasta el reporte final.
+
+\section{Arquitectura de la solución}
+\label{sec:arquitectura}
+
+La solución se organizó en módulos reutilizables dentro de \texttt{src/} y cinco notebooks numerados:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Módulo & Archivo & Responsabilidad \\
+\midrule
+Carga & \texttt{src/data\_loader.py} & Descarga UCI y normaliza nombres \\
+M1 & \texttt{src/pipeline.py} & Preprocesamiento, modelos y evaluación \\
+M2 & \texttt{src/fuzzy\_module.py} & Inferencia difusa y recomendación \\
+M3 & \texttt{src/ga\_module.py} & Selección de características con DEAP \\
+Integración & \texttt{src/integration.py} & Cadena completa y tablas finales \\
+\bottomrule
+\end{tabular}
+\caption{Componentes de código reutilizable.}
+\end{table}
+
+La integración se logra mediante dos puntos de conexión: el Módulo 3 altera el conjunto de entradas del Módulo 1 y vuelve a medir F1; el Módulo 2 consume la probabilidad producida por el Módulo 1 junto con \texttt{PAY\_0} y emite una recomendación. Así, las salidas de un módulo son entradas del siguiente y no se trata de tres experimentos independientes.
+
+Todos los notebooks usan el mismo entorno virtual y la misma semilla, y sus salidas quedaron ejecutadas en el repositorio para garantizar reproducibilidad.
+
+\section{Módulo 1: núcleo predictivo}
+\label{sec:m1}
+
+El preprocesamiento se encapsuló en un \texttt{ColumnTransformer} dentro de un \texttt{Pipeline} de scikit-learn. Las 14 variables numéricas (\texttt{LIMIT\_BAL}, \texttt{AGE}, \texttt{BILL\_AMT1..6}, \texttt{PAY\_AMT1..6}) recibieron imputación por mediana y escalado estándar. Las 9 variables categóricas (\texttt{SEX}, \texttt{EDUCATION}, \texttt{MARRIAGE}, \texttt{PAY\_0}, \texttt{PAY\_2..PAY\_6}) recibieron imputación por moda y codificación \emph{one-hot} con \texttt{handle\_unknown='ignore'}. Al estar dentro del pipeline, el ajuste se realiza solo con los datos de entrenamiento de cada pliegue, evitando fuga de información.
+
+Se compararon tres clasificadores: un \texttt{DummyClassifier} de referencia, regresión logística con \texttt{class\_weight='balanced'} y Random Forest con \texttt{balanced\_subsample}. La evaluación usó \texttt{StratifiedKFold(5, shuffle=True, random\_state=42)} sobre el conjunto de entrenamiento.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Modelo & Acc. & Prec. & Recall & F1 & ROC-AUC & AUC-PR \\
+\midrule
+Dummy & 0.779 & 0.000 & 0.000 & 0.000 & 0.500 & 0.221 \\
+Random Forest & 0.818 & 0.663 & 0.355 & 0.462 & 0.773 & 0.541 \\
+Regresión logística & 0.775 & 0.493 & 0.580 & \textbf{0.533} & 0.769 & \textbf{0.542} \\
+\bottomrule
+\end{tabular}
+\caption{Resultados de validación cruzada (5 pliegues) en entrenamiento.}
+\label{tab:cv}
+\end{table}
+
+La Tabla~\ref{tab:cv} revela una paradoja central: el Random Forest gana en accuracy (0.818) pero pierde en F1 (0.462) porque detecta solo el 35,5\,\% de los impagos. La regresión logística detecta el 58,0\,\%. Siguiendo el criterio de F1 de validación cruzada, se seleccionó la regresión logística antes de consultar el conjunto de prueba.
+
+En el test intacto, la regresión logística obtuvo accuracy 0.774, precisión 0.489, recall 0.553, F1 0.519 y AUC-PR 0.524, frente al 0.221 del baseline aleatorio en AUC-PR. El modelo seleccionado se guardó en \texttt{models/mejor\_modelo\_ml.joblib}.
+
+\section{Módulo 2: conocimiento e incertidumbre}
+\label{sec:m2}
+
+El Módulo 2 recibe dos entradas: la probabilidad de impago estimada por el Módulo 1 y el historial de pago \texttt{PAY\_0}. Se definieron tres conjuntos difusos para la probabilidad (Baja, Media, Alta), cuatro para el retraso (Sin retraso, Leve, Moderado, Severo) y tres para la salida de riesgo (Bajo, Medio, Alto). El universo de la probabilidad es $[0,1]$, el del retraso es $[0,9]$ (los valores $-1$ y $-2$ de \texttt{PAY\_0} se mapean a 0) y el del riesgo es $[0,100]$.
+
+La base de reglas se resume en la Tabla~\ref{tab:reglas}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Probabilidad \textbackslash\ Retraso & Sin retraso & Leve & Moderado & Severo \\
+\midrule
+Baja & Bajo & Bajo & Medio & Medio \\
+Media & Bajo & Medio & Alto & Alto \\
+Alta & Medio & Alto & Alto & Alto \\
+\bottomrule
+\end{tabular}
+\caption{Base de reglas difusas (12 reglas).}
+\label{tab:reglas}
+\end{table}
+
+La defuzzificación por centro de gravedad produce un valor de riesgo de 0 a 100. La etiqueta se obtiene por máxima pertenencia y se traduce en una recomendación: ``APROBAR con seguimiento estándar'' (Bajo), ``REVISAR / aprobar con condiciones'' (Medio) o ``DERIVAR a revisión humana; no aprobar sin garantía adicional'' (Alto).
+
+Un caso real del test ilustra la aportación del módulo: con $P(\text{impago})=0.524$ y \texttt{PAY\_0}=2, el sistema difuso asigna riesgo 80,8/100 (nivel Alto), aunque la probabilidad sea ``media''. Es decir, el conocimiento experto corrige una zona de indecisión del modelo estadístico. La recomendación no rechaza automáticamente al cliente, sino que solicita revisión humana.
+
+\section{Módulo 3: optimización con algoritmo genético}
+\label{sec:m3}
+
+La selección de características se codificó como una máscara binaria de 23 bits. La función de aptitud fue el F1 medio en validación cruzada estratificada de 3 pliegues sobre el entrenamiento. Se empleó una población de 20 individuos durante 8 generaciones, selección por torneo, cruce de dos puntos y mutación por inversión de bit con probabilidad 0.1; la semilla fue 42. Se usaron 3 pliegues durante la búsqueda por coste computacional y 5 pliegues para la comparación final.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figuras/convergencia_ga.png}
+  \caption{Convergencia del algoritmo genético. El mejor F1 pasa de 0.5321 a 0.5358.}
+  \label{fig:ga}
+\end{figure}
+
+La Figura~\ref{fig:ga} muestra una evolución estable: el F1 medio de la población sube de 0.4864 a 0.5352 y el mejor individuo alcanza 0.5358. El GA seleccionó 14 variables: \texttt{SEX}, \texttt{EDUCATION}, \texttt{MARRIAGE}, \texttt{PAY\_0}, \texttt{PAY\_2}--\texttt{PAY\_5}, \texttt{BILL\_AMT2}, \texttt{BILL\_AMT6}, \texttt{PAY\_AMT1}, \texttt{PAY\_AMT3}--\texttt{PAY\_AMT5}. Descartó \texttt{LIMIT\_BAL}, \texttt{AGE}, \texttt{PAY\_6}, \texttt{BILL\_AMT1}, \texttt{BILL\_AMT3}--\texttt{BILL\_AMT5}, \texttt{PAY\_AMT2} y \texttt{PAY\_AMT6}.
+
+Con el mismo \texttt{StratifiedKFold(5)} que el baseline, el modelo optimizado obtuvo F1 0.5344 frente a 0.5327 (+0.0017). En test, F1 0.518 frente a 0.519. La conclusión honesta es que la optimización no incrementa sustancialmente la precisión, pero elimina 9 variables sin pérdida de rendimiento, lo que simplifica el modelo y facilita su explicación.
+
+\section{Integración y experimentos finales}
+\label{sec:integracion}
+
+La cadena completa se ejecutó sobre los 6\,000 casos de test usando los artefactos guardados. La Tabla~\ref{tab:final} reúne todos los experimentos.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Modelo & Vars. & Accuracy & Recall & F1 & AUC-PR \\
+\midrule
+Dummy & 23 & 0.779 & 0.000 & 0.000 & 0.221 \\
+Random Forest & 23 & 0.815 & 0.349 & 0.455 & 0.536 \\
+Regresión logística & 23 & 0.774 & 0.553 & 0.519 & 0.524 \\
+GA optimizado & 14 & 0.776 & 0.545 & 0.518 & 0.521 \\
+\bottomrule
+\end{tabular}
+\caption{Resultados finales en el conjunto de prueba.}
+\label{tab:final}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figuras/metricas_modelos.png}
+  \caption{Comparación de accuracy, F1 y recall. El Dummy evidencia el engaño del accuracy.}
+  \label{fig:metricas}
+\end{figure}
+
+Al pasar las predicciones del modelo optimizado por el componente difuso, la cadena produjo 4\,631 casos Bajo (13,82\,\% de impago real), 432 Medio (28,24\,\%) y 937 Alto (60,30\,\%).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figuras/riesgo_difuso.png}
+  \caption{Tasa de impago real por nivel de riesgo difuso en el test completo.}
+  \label{fig:riesgo}
+\end{figure}
+
+La Figura~\ref{fig:riesgo} confirma que el sistema separa clientes por riesgo de forma útil: el nivel Alto concentra más del 60\,\% de impagos, frente al 13,8\,\% del nivel Bajo. Además, se generaron cinco casos trazables con probabilidad, \texttt{PAY\_0}, riesgo, nivel y recomendación, incluidos en \texttt{data/processed/cadena\_decision\_ejemplos.csv} para la defensa.
+
+\section{Análisis crítico y limitaciones}
+\label{sec:critico}
+
+\begin{enumerate}
+  \item \textbf{Datos antiguos y dominio único.} El dataset corresponde a Taiwán en 2005; los resultados deben validarse antes de trasladarlos a otra población o momento temporal.
+  \item \textbf{Reduplicación de información.} \texttt{PAY\_0} ya entra al modelo de ML y se reutiliza en el difuso. No aporta necesariamente señal nueva, sino una regla explícita y auditable; esto debe comunicarse así para no sobreestimar la mejora.
+  \item \textbf{Reglas expertas no calibradas.} Las funciones de pertenencia son propuestas didácticas. En un despliegue real deberían validarse con analistas de crédito y ajustarse con datos recientes.
+  \item \textbf{Mejora del GA moderada.} El beneficio principal es la simplificación (23 a 14 variables), no un salto de precisión. ElCoste computacional de la búsqueda debe considerarse.
+  \item \textbf{Sin calibración probabilística.} La probabilidad del modelo se usa directamente como entrada difusa; no se aplicó Platt scaling ni isotonic regression.
+  \item \textbf{Umbral de decisión del ML.} Se reportó $P \ge 0.5$ solo como comparación; la recomendación final depende del nivel difuso y de revisión humana.
+\end{enumerate}
+
+Desde el punto de vista ético, el sistema no rechaza créditos de forma automática: emite una recomendación y deriva los casos de riesgo alto a una persona. El uso de asistentes de IA generativa se declara en el Apéndice~\ref{ap:etica}, conforme a las orientaciones.
+
+\section{Conclusiones y respuesta a la pregunta de reflexión}
+\label{sec:conclusiones}
+
+Se construyó un sistema que integra aprendizaje automático, lógica difusa y algoritmos genéticos en un único problema de decisión. La cadena completa alcanza F1 0.518 en test con 14 variables, frente a F1 0.000 del clasificador trivial, y estratifica el riesgo de forma coherente con la clase real. El repositorio contiene notebooks ejecutados, módulos reutilizables y tablas reproducibles.
+
+\textbf{Pregunta de reflexión.} \emph{¿Por qué es insuficiente confiar únicamente en la exactitud de un modelo de Deep Learning cuando se toman decisiones críticas, y cómo resuelve esta limitación la integración con un Módulo de Conocimiento o Incertidumbre?}
+
+El accuracy mide la proporción global de aciertos y trata por igual un falso positivo y un falso negativo. En este problema, donde el 77,88\,\% de los clientes paga, un modelo que siempre predice ``pago'' obtiene 77,88\,\% de accuracy y 0\,\% de recall para impago: aparentemente funciona, pero no detecta ni un solo crédito problemático. El mismo patrón aparece entre modelos reales: el Random Forest alcanza mayor accuracy (0.818) que la regresión logística (0.775) en validación cruzada, pero peor F1 (0.462 frente a 0.533), porque deja escapar más impagos. Optar por exactitud habría elegido el peor modelo para la decisión que nos importa.
+
+Las métricas F1, recall y AUC-PR corrigen este sesgo al enfocarse en la clase minoritaria, que es la que tiene consecuencias económicas. Sin embargo, una métrica solo cuantifica el error: no explica la decisión ni permite introducir criterios de dominio. El Módulo de Conocimiento e Incertidumbre complementa al modelo en tres sentidos: convierte la probabilidad en categorías lingüísticas mediante reglas auditables; aplica conocimiento experto explícito, elevando el riesgo cuando el historial de pagos es severo aunque la probabilidad sea media; y entrega una recomendación para revisión humana en lugar de un rechazo automático. La evidencia final es que el nivel Alto concentra el 60,3\,\% de impagos reales frente al 13,8\,\% del nivel Bajo. Por tanto, la integración no solo mejora una métrica: hace la decisión trazable, explicable y más segura en una actividad crítica.
+
+\newpage
+\begin{thebibliography}{9}
+
+\bibitem{orientaciones2026} Vázquez Sánchez, A. A. (2026). \emph{Orientaciones para el Trabajo de Curso: Desarrollo de un Sistema Inteligente de Soporte a la Toma de Decisiones}. Universidad de las Ciencias Informáticas.
+
+\bibitem{russell2020} Russell, S. J., \& Norvig, P. (2020). \emph{Artificial Intelligence: A Modern Approach} (4.$^a$ ed.). Pearson.
+
+\bibitem{geron2019} Géron, A. (2019). \emph{Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow} (2.$^a$ ed.). O'Reilly Media.
+
+\bibitem{sklearn} Pedregosa, F., et al. (2011). Scikit-learn: Machine Learning in Python. \emph{Journal of Machine Learning Research}, 12, 2825--2830.
+
+\bibitem{skfuzzy} Warner, J., \& Sexena, P. (2015). \emph{scikit-fuzzy: Fuzzy Logic Toolbox for Python}. \url{https://pythonhosted.org/scikit-fuzzy/}.
+
+\bibitem{deap} Fortin, F.-A., et al. (2012). DEAP: Evolutionary Algorithms Made Easy. \emph{Journal of Machine Learning Research}, 13, 2171--2175.
+
+\bibitem{yeh2009} Yeh, I., \& Lien, C.-H. (2009). The comparisons of data mining techniques for the predictive accuracy of probability of default of credit card clients. \emph{Expert Systems with Applications}, 36(2), 2473--2480.
+
+\bibitem{yeh2009dataset} Yeh, I. (2009). \emph{Default of Credit Card Clients} [Dataset]. UCI Machine Learning Repository. \url{https://doi.org/10.24432/C55S3H}. Licencia CC BY 4.0.
+
+\end{thebibliography}
+
+\appendix
+\section{Reproducibilidad}
+\label{ap:repro}
+
+El repositorio está disponible en \url{https://github.com/DarioM0715/TC-IA-AA.git}. El entorno se instala con:
+
+\begin{verbatim}
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m ipykernel install --user --name tc-ia-aa
+jupyter notebook
+\end{verbatim}
+
+Los notebooks deben ejecutarse en orden: \texttt{01\_eda}, \texttt{02\_modelado\_ml}, \texttt{03\_incertidumbre}, \texttt{04\_optimizacion} y \texttt{05\_integracion}. Las figuras de este artículo se regeneran con \texttt{informe/generar\_figuras.py} y el PDF se compila con \texttt{pdflatex main.tex}.
+
+\section{Declaración de uso de IA generativa}
+\label{ap:etica}
+
+Se utilizó un asistente de IA generativa para apoyar la estructuración didáctica de los notebooks, la depuración de errores de dependencias y APIs (por ejemplo, \texttt{networkx} en \texttt{scikit-fuzzy 0.5} y el acceso a \texttt{terms[etiqueta].mf}), y sugerencias de redacción de este informe. El código, la ejecución de experimentos, la interpretación de resultados y la redacción final son responsabilidad del equipo. No se copiaron soluciones externas sin adaptación y citación.
+
+\end{document}
