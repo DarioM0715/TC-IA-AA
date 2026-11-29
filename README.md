@@ -89,6 +89,14 @@ La salida final no es solo una etiqueta: es una **decisión con explicación**.
 - Integración tras la optimización: nivel Alto → 52 casos con **69,2 %** de impago (baseline: 66,7 %); nivel Bajo → 320 casos con 12,8 %.
 - Artefactos: `models/modelo_optimizado_ga.joblib`, `data/processed/ga_convergencia.csv`, `data/processed/integracion_m1_m2_m3.csv`.
 
+## Integración final (`notebooks/05_integracion.ipynb`)
+
+- Cadena completa ejecutada sobre los 6 000 casos de test: 4 631 **Bajo** (13,82 % de impago), 432 **Medio** (28,24 %) y 937 **Alto** (60,30 %).
+- Tabla comparativa final (`data/processed/resumen_final.csv`): Dummy accuracy 0.779 / F1 0.000; Random Forest 0.815 / 0.455; Regresión logística 0.774 / 0.519; GA 0.776 / 0.518.
+- La respuesta a la pregunta de reflexión del PDF está redactada en la sección 3 del notebook y debe pasar a **Conclusiones** del informe.
+- Tablas para el informe: `resumen_final.csv`, `riesgo_final_por_nivel.csv`, `cadena_decision_ejemplos.csv` en `data/processed/`.
+- Pendiente: informe LaTeX (8–12 páginas), diapositivas (15 + 5 min) y `git push` del repositorio público.
+
 ## Estructura del repositorio
 
 ```text
@@ -136,7 +144,7 @@ En Jupyter, seleccionar el kernel **Python (TC-IA-AA venv)**. Los notebooks ya g
 - [x] Módulo 1: preprocesamiento, dos modelos y validación cruzada (`02_modelado_ml.ipynb`)
 - [x] Módulo 2: sistema difuso (`03_incertidumbre.ipynb`)
 - [x] Módulo 3: algoritmo genético (`04_optimizacion.ipynb`)
-- [ ] Integración y experimentos comparativos (`05_integracion.ipynb`)
+- [x] Integración y experimentos comparativos (`05_integracion.ipynb`)
 - [ ] Informe en LaTeX, README final y diapositivas
 - [ ] Hacer público el repositorio y pegar el enlace en la primera página del PDF
 

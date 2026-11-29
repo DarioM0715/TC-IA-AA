@@ -1,0 +1,6 @@
+,probabilidad,pay_0,riesgo,nivel,decision_ml,impago_real,recomendacion
+4641,0.604,-1.0,30.58,Bajo,1,0,APROBAR con seguimiento estándar.
+2632,0.5152,2.0,80.85,Alto,1,0,DERIVAR a revisión humana; no aprobar sin garantía adicional.
+3926,0.2738,0.0,18.45,Bajo,0,0,APROBAR con seguimiento estándar.
+535,0.7424,1.0,77.0,Alto,1,1,DERIVAR a revisión humana; no aprobar sin garantía adicional.
+2598,0.3475,0.0,20.05,Bajo,0,0,APROBAR con seguimiento estándar.
