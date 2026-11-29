@@ -1,0 +1,7 @@
+modelo,nivel,n_casos,tasa_impago
+baseline,Bajo,319,0.1285
+baseline,Medio,24,0.3333
+baseline,Alto,57,0.6667
+GA,Bajo,320,0.1281
+GA,Medio,28,0.3571
+GA,Alto,52,0.6923

@@ -77,6 +77,18 @@ La salida final no es solo una etiqueta: es una **decisión con explicación**.
 - Artefactos: `models/modulo_difuso.joblib` y `data/processed/salidas_difuso_muestra.csv`.
 - Nota técnica: `scikit-fuzzy 0.5.x` expone las funciones de pertenencia en `variable.terms[etiqueta].mf` y requiere `networkx`.
 
+## Hallazgos del Módulo 3 (`notebooks/04_optimizacion.ipynb`)
+
+- Individuo: máscara binaria de 23 bits. Fitness: F1 medio en CV estratificada de 3 pliegues sobre train.
+- Configuración: población 20, 8 generaciones, torneo, cruce de dos puntos, mutación por bit, semilla 42.
+- Convergencia: F1 medio de 0.4864 (gen 0) a 0.5352 (gen 8); mejor individuo 0.5358.
+- Seleccionó **14 de 23 variables**: `SEX`, `EDUCATION`, `MARRIAGE`, `PAY_0`, `PAY_2`–`PAY_5`, `BILL_AMT2`, `BILL_AMT6`, `PAY_AMT1`, `PAY_AMT3`–`PAY_AMT5`.
+- Descartó: `LIMIT_BAL`, `AGE`, `PAY_6`, `BILL_AMT1`, `BILL_AMT3`–`BILL_AMT5`, `PAY_AMT2`, `PAY_AMT6`.
+- Comparación con el mismo `StratifiedKFold(5)`: F1 baseline 0.5327 vs GA 0.5344 (**+0.0017**).
+- En test intacto: F1 0.519 (baseline) vs 0.518 (GA), accuracy 0.774 vs 0.776, AUC-PR 0.524 vs 0.521. **Conclusión honesta:** no hay una mejora sustancial, pero se eliminan 9 variables sin perder rendimiento: modelo más simple y explicable.
+- Integración tras la optimización: nivel Alto → 52 casos con **69,2 %** de impago (baseline: 66,7 %); nivel Bajo → 320 casos con 12,8 %.
+- Artefactos: `models/modelo_optimizado_ga.joblib`, `data/processed/ga_convergencia.csv`, `data/processed/integracion_m1_m2_m3.csv`.
+
 ## Estructura del repositorio
 
 ```text
@@ -123,7 +135,7 @@ En Jupyter, seleccionar el kernel **Python (TC-IA-AA venv)**. Los notebooks ya g
 - [x] Descargar dataset y hacer EDA (`01_eda.ipynb`)
 - [x] Módulo 1: preprocesamiento, dos modelos y validación cruzada (`02_modelado_ml.ipynb`)
 - [x] Módulo 2: sistema difuso (`03_incertidumbre.ipynb`)
-- [ ] Módulo 3: algoritmo genético (`04_optimizacion.ipynb`)
+- [x] Módulo 3: algoritmo genético (`04_optimizacion.ipynb`)
 - [ ] Integración y experimentos comparativos (`05_integracion.ipynb`)
 - [ ] Informe en LaTeX, README final y diapositivas
 - [ ] Hacer público el repositorio y pegar el enlace en la primera página del PDF

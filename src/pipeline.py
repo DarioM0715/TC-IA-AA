@@ -54,8 +54,15 @@ SCORING = {
 }
 
 
-def make_preprocessor() -> ColumnTransformer:
-    """Devuelve el ColumnTransformer numérico + categórico."""
+def make_preprocessor(columns=None) -> ColumnTransformer:
+    """Devuelve el ColumnTransformer numérico + categórico.
+
+    Si se pasa ``columns``, solo conserva las variables de ese subconjunto.
+    Esto lo usa el algoritmo genético para evaluar máscaras de características.
+    """
+    numeric_cols = [c for c in NUMERIC if columns is None or c in columns]
+    categorical_cols = [c for c in CATEGORICAL if columns is None or c in columns]
+
     numeric = Pipeline(
         steps=[
             ("imputer", SimpleImputer(strategy="median")),
@@ -70,8 +77,8 @@ def make_preprocessor() -> ColumnTransformer:
     )
     return ColumnTransformer(
         transformers=[
-            ("num", numeric, NUMERIC),
-            ("cat", categorical, CATEGORICAL),
+            ("num", numeric, numeric_cols),
+            ("cat", categorical, categorical_cols),
         ],
         remainder="drop",
         verbose_feature_names_out=False,
@@ -96,9 +103,11 @@ def make_models() -> dict:
     }
 
 
-def make_pipeline(estimator) -> Pipeline:
+def make_pipeline(estimator, columns=None) -> Pipeline:
     """Junta el preprocesador con un estimador cualquiera."""
-    return Pipeline(steps=[("prep", make_preprocessor()), ("clf", estimator)])
+    return Pipeline(
+        steps=[("prep", make_preprocessor(columns)), ("clf", estimator)]
+    )
 
 
 def make_cv(n_splits: int = 5) -> StratifiedKFold:
